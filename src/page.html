@@ -44,6 +44,15 @@ h1{font-weight:700;white-space:nowrap;font-size:clamp(56px,min(15vw,25vh),132px)
 #load{height:5px;width:min(320px,100%);background:rgba(255,255,255,.22);border-radius:3px;overflow:hidden;margin-top:20px;transition:opacity .6s}
 #load:has(p){height:auto;background:none;overflow:visible}#load.done{opacity:0}
 #bar{height:100%;background:var(--ink);transform-origin:0 0;transform:scaleX(.05);transition:transform .25s}
+.row.two{margin-top:12px;gap:10px}.sec{height:46px;padding:0 16px 1px;border-radius:6px;background:rgba(22,30,27,.62);box-shadow:inset 0 0 0 1.5px rgba(251,247,236,.38);font:600 18px/1 "Barlow Condensed",sans-serif}.sec:hover{background:rgba(22,30,27,.82)}.sec[aria-pressed=true]{background:var(--ink);color:var(--deep)}
+.tl,.bz{display:none}.cantilt .tl,.canbuzz .bz{display:block}.homeapp #full0,.homeapp #full{display:none}
+/* photo mode */
+#photo{position:fixed;inset:0;z-index:8;touch-action:none;cursor:grab}#photo[hidden],#sheet[hidden],#photo [hidden]{display:none}#photo:active{cursor:grabbing}.shoot .hud{opacity:0!important;pointer-events:none!important;visibility:hidden}
+#phHint{position:absolute;left:50%;top:var(--t);transform:translateX(-50%);background:var(--glass);border-radius:6px;padding:7px 16px;text-align:center;width:max-content;max-width:calc(100vw - 32px);pointer-events:none;transition:opacity .5s}#phHint.gone{opacity:0}
+#phBar{position:absolute;left:50%;bottom:var(--b);transform:translateX(-50%);width:min(760px,calc(100vw - 32px));background:rgba(22,30,27,.72);border-radius:10px;padding:10px 16px 14px;display:flex;flex-wrap:wrap;gap:4px 22px;align-items:end;cursor:default}
+.ph{flex:1 1 150px}.ph label{font-size:15px}.phB{display:flex;gap:10px;flex:1 1 300px;justify-content:flex-end}#phTake,#shSave{height:46px;padding:0 20px;border-radius:6px;background:var(--go);color:#fff;font:700 20px/46px "Barlow Condensed",sans-serif;text-decoration:none;text-align:center;white-space:nowrap}#phTake:hover,#shSave:hover{background:#dc5e24}#shSave:focus-visible{outline:3px solid #ffd9a8;outline-offset:3px}
+#sheet{position:absolute;inset:0;background:rgba(14,19,17,.94);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:var(--t) var(--r) var(--b) var(--l);cursor:default;touch-action:auto}#shImg{max-width:100%;max-height:calc(100% - 70px);min-height:0;object-fit:contain;border-radius:4px;-webkit-touch-callout:default;user-select:auto;-webkit-user-select:auto}#sheet .phB{flex:0 0 auto;flex-wrap:wrap;justify-content:center}
+@media(max-width:560px){#phBar .phB{justify-content:stretch}#phBar .phB>*{flex:1}}
 /* in the ride */
 .hud{transition:opacity .4s}
 .nohud .hud{opacity:0!important;pointer-events:none!important}.nohud .hud *{pointer-events:none!important}
@@ -55,7 +64,7 @@ h1{font-weight:700;white-space:nowrap;font-size:clamp(56px,min(15vw,25vh),132px)
 #map{position:fixed;left:var(--l);top:var(--t);width:128px;height:128px;border-radius:50%;overflow:hidden;box-shadow:0 0 0 3px rgba(251,247,236,.88),0 6px 22px rgba(0,0,0,.35);transition:width .25s,height .25s,border-radius .25s;background:#d8d8bd}
 #map.big{width:min(560px,72vh,calc(100vw - 32px));height:min(560px,72vh,calc(100vw - 32px));border-radius:10px;z-index:4}
 #mapc{width:100%;height:100%;display:block}
-.top{position:fixed;right:var(--r);top:var(--t);display:flex;gap:8px}
+.top{position:fixed;right:var(--r);top:var(--t);display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;max-width:calc(100vw - 164px)}.tilt #brk{right:auto;left:var(--l);height:124px}.tilt #bWave{bottom:var(--b)}.tilt .hint{display:none}.lb2{margin-top:10px}
 .btn{height:44px;min-width:44px;padding:0 14px;border-radius:6px;background:var(--glass);font:600 18px/44px "Barlow Condensed",sans-serif;text-shadow:0 1px 3px rgba(0,0,0,.4)}
 .btn:hover{background:rgba(22,30,27,.74)}.btn[aria-pressed=true]{background:var(--ink);color:var(--deep);text-shadow:none}
 #place{position:fixed;left:50%;top:21%;transform:translate(-50%,8px);text-align:center;opacity:0;transition:opacity 1s,transform 1.4s;pointer-events:none;text-shadow:0 2px 22px rgba(0,0,0,.55);white-space:nowrap}
@@ -70,14 +79,14 @@ h1{font-weight:700;white-space:nowrap;font-size:clamp(56px,min(15vw,25vh),132px)
 #gas{right:var(--r);bottom:var(--b);width:84px;height:136px}#brk{right:calc(var(--r) + 96px);bottom:var(--b);width:84px;height:100px}
 #bWh{right:var(--r);bottom:calc(var(--b) + 148px);width:84px;height:50px}#bWave{right:calc(var(--r) + 96px);bottom:calc(var(--b) + 112px);width:84px;height:50px}
 #steer{position:fixed;width:132px;height:52px;margin:-26px 0 0 -66px;border-radius:26px;background:var(--glass);opacity:0;transition:opacity .2s;pointer-events:none}#steer.on{opacity:1}#knob{position:absolute;left:44px;top:4px;width:44px;height:44px;border-radius:50%;background:rgba(251,247,236,.85)}
-.hint{position:fixed;left:var(--l);bottom:calc(var(--b) + 6px);font-size:15px;text-shadow:0 1px 6px rgba(0,0,0,.7);pointer-events:none;animation:ho 1.5s 9s forwards}@keyframes ho{to{opacity:0}}
-.touch #dash{right:auto;left:50%;transform:translateX(-50%);text-align:center;width:150px}.touch #dash .big{font-size:52px}.touch #rev{transform-origin:0 0}
+.hint{max-width:42vw;position:fixed;left:var(--l);bottom:calc(var(--b) + 6px);font-size:15px;text-shadow:0 1px 6px rgba(0,0,0,.7);pointer-events:none;animation:ho 1.5s 9s forwards}@keyframes ho{to{opacity:0}}
+.touch #dash{right:auto;left:50%;transform:translateX(-50%);text-align:center;width:210px;white-space:nowrap}.touch #dash .big{font-size:52px}.touch #rev{transform-origin:0 0}
 .touch #map:not(.big){width:96px;height:96px}
 @media(max-width:560px){.touch #dash{bottom:auto;top:calc(var(--t) + 108px);left:calc(var(--l) + 48px);width:96px}.touch #dash .big{font-size:42px}.touch #dash small,.touch #rv{display:none}#place{top:30%}#toast{top:calc(var(--t) + 62px)}.btn{padding:0 11px}#keys{display:none}}
 /* settings */
 #panel{position:fixed;inset:0 0 0 auto;width:min(400px,100vw);background:rgba(24,33,29,.93);padding:var(--t) max(20px,var(--r)) calc(var(--b) + 12px) 20px;overflow-y:auto;touch-action:pan-y;z-index:9;box-shadow:-20px 0 60px rgba(0,0,0,.3)}
 #panel[hidden]{display:none}#panel h2{font-size:34px;font-weight:700;line-height:1;margin:6px 0 14px}
-#panel .f{margin:0 0 15px}#panel .lb{display:flex;justify-content:space-between;margin-bottom:6px}
+#panel .f{margin:0 0 15px}#panel .acts button[aria-pressed=true]{background:var(--ink);color:var(--deep)}#panel .lb{display:flex;justify-content:space-between;margin-bottom:6px}
 .seg{display:flex;background:rgba(251,247,236,.11);border-radius:6px;padding:3px}.seg button{flex:1;height:42px;border-radius:4px;font:600 18px/1 "Barlow Condensed",sans-serif}.seg button[aria-pressed=true]{background:var(--ink);color:var(--deep)}
 input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:44px;margin:-8px 0;background:none;touch-action:none}input[type=range]::-webkit-slider-runnable-track{height:6px;border-radius:3px;background:rgba(251,247,236,.3)}input[type=range]::-moz-range-track{height:6px;border-radius:3px;background:rgba(251,247,236,.3)}
 input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:26px;height:26px;margin-top:-10px;border-radius:50%;background:var(--ink)}input[type=range]::-moz-range-thumb{width:26px;height:26px;border:0;border-radius:50%;background:var(--ink)}
@@ -93,15 +102,16 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:26px;heigh
   <h1>Far Road</h1>
   <p>A classic scrambler and a world with no end. No missions and no finish line. Ride where you like.</p>
   <div class="row"><button type="button" id="go" disabled>Ride</button><div id="paints" role="group" aria-label="Tank colour"></div></div>
+  <div class="row two"><button type="button" class="sec" id="full0" aria-pressed="false">Full screen</button><button type="button" class="sec tl" id="tilt0" aria-pressed="false">Tilt steering: off</button></div>
   <div id="load" role="status" aria-label="Loading the world"><div id="bar"></div></div>
 </section>
 <div class="hud">
   <button type="button" id="map" aria-label="Map, press to enlarge"><canvas id="mapc" width="260" height="260"></canvas></button>
-  <div class="top"><button type="button" class="btn" id="bCruise" aria-pressed="false">Cruise</button><button type="button" class="btn" id="bCam">View</button><button type="button" class="btn" id="bMenu">Menu</button></div>
+  <div class="top"><button type="button" class="btn" id="bCruise" aria-pressed="false">Cruise</button><button type="button" class="btn" id="bCam">View</button><button type="button" class="btn" id="bPhoto">Photo</button><button type="button" class="btn" id="bMenu">Menu</button></div>
   <div id="place"><div id="plN" class="cond"></div><div id="plK"></div></div>
   <div id="dash"><span class="big" id="spd">0</span> <small>km/h</small><span class="g" id="gear">N</span><div id="rv"><div id="rev"></div></div></div>
-  <div id="keys"><span><b>W A S D</b>ride</span><span><b>Space</b>rear brake</span><span><b>Shift</b>wheelie</span><span><b>C</b>view</span><span><b>F</b>cruise</span><span><b>J</b>go to a ramp</span><span><b>Mouse drag</b>look around</span><span><b>Esc</b>menu</span></div>
-  <div class="pads"><div class="hint">Slide your left thumb here to steer</div><button type="button" class="pad" id="gas">Gas</button><button type="button" class="pad" id="brk">Brake</button><button type="button" class="pad" id="bWh">Wheelie</button><button type="button" class="pad" id="bWave">Wave</button><div id="steer"><div id="knob"></div></div></div>
+  <div id="keys"><span><b>W A S D</b>ride</span><span><b>Space</b>rear brake</span><span><b>Shift</b>wheelie</span><span><b>C</b>view</span><span><b>F</b>cruise</span><span><b>J</b>go to a ramp</span><span><b>O</b>photo</span><span><b>Mouse drag</b>look around</span><span><b>Esc</b>menu</span></div>
+  <div class="pads"><div class="hint" id="stHint">Slide your left thumb here to steer</div><button type="button" class="pad" id="gas">Gas</button><button type="button" class="pad" id="brk">Brake</button><button type="button" class="pad" id="bWh">Wheelie</button><button type="button" class="pad" id="bWave">Wave</button><div id="steer"><div id="knob"></div></div></div>
 </div>
 <div id="toast" role="status"></div>
 <aside id="panel" hidden aria-label="Settings">
@@ -111,8 +121,15 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:26px;heigh
   <div class="f"><div class="lb">Weather</div><div class="seg" id="wx"><button type="button" value="clear">Clear</button><button type="button" value="clouds">Cloudy</button><button type="button" value="mist">Mist</button><button type="button" value="rain">Rain</button></div></div>
   <div class="f"><div class="lb">Traffic</div><div class="seg" id="traf"><button type="button" value="0">None</button><button type="button" value="0.5">Quiet</button><button type="button" value="1">Normal</button><button type="button" value="1.6">Busy</button></div></div>
   <div class="f"><div class="lb">Steering help on bends</div><div class="seg" id="asst"><button type="button" value="0">Off</button><button type="button" value="0.75">On</button></div></div>
+  <div class="f tl"><div class="lb">Tilt steering</div><div class="acts"><button type="button" id="tilt1" aria-pressed="false">Tilt steering: off</button><button type="button" id="tiltC">Reset centre</button></div><label class="lb lb2" for="tiltS"><span>How strongly it steers</span></label><input type="range" id="tiltS" min="0.5" max="1.8" step="0.05"></div>
+  <div class="f bz"><div class="lb">Vibration</div><div class="seg" id="buzz"><button type="button" value="0">Off</button><button type="button" value="1">On</button></div></div>
   <div class="f"><label class="lb" for="vol"><span>Sound</span></label><input type="range" id="vol" min="0" max="1" step="0.05"></div>
   <div class="f"><div class="lb"><span>Graphics</span><span id="fps"></span></div><div class="seg" id="ql"><button type="button" value="low">Low</button><button type="button" value="medium">Medium</button><button type="button" value="high">High</button><button type="button" value="ultra">Ultra</button></div></div>
-  <div class="acts"><button type="button" id="back">Back to the road</button><button type="button" id="home">Put me on a road</button><button type="button" id="jump">Take me to a ramp</button><button type="button" id="world">New world</button><button type="button" id="hide">Hide display</button><button type="button" id="full">Full screen</button></div>
-  <div class="klist"><span><b>W S</b>gas, brake</span><span><b>A D</b>steer</span><span><b>Space</b>rear brake</span><span><b>Shift</b>wheelie</span><span><b>X</b>lean forward</span><span><b>J</b>go to a ramp</span><span><b>E</b>wave</span><span><b>H</b>horn</span><span><b>C</b>view</span><span><b>F</b>cruise</span><span><b>R</b>back to road</span><span><b>M</b>map</span><span><b>T</b>later in the day</span><span><b>P</b>hide display</span><span><b>N</b>sound</span></div>
+  <div class="acts"><button type="button" id="back">Back to the road</button><button type="button" id="home">Put me on a road</button><button type="button" id="jump">Take me to a ramp</button><button type="button" id="photo1">Photo mode</button><button type="button" id="world">New world</button><button type="button" id="hide">Hide display</button><button type="button" id="full">Full screen</button></div>
+  <div class="klist"><span><b>W S</b>gas, brake</span><span><b>A D</b>steer</span><span><b>Space</b>rear brake</span><span><b>Shift</b>wheelie</span><span><b>X</b>lean forward</span><span><b>J</b>go to a ramp</span><span><b>O</b>photo mode</span><span><b>E</b>wave</span><span><b>H</b>horn</span><span><b>C</b>view</span><span><b>F</b>cruise</span><span><b>R</b>back to road</span><span><b>M</b>map</span><span><b>T</b>later in the day</span><span><b>P</b>hide display</span><span><b>N</b>sound</span></div>
 </aside>
+<div id="photo" hidden aria-label="Photo mode">
+  <div id="phHint" aria-hidden="true"></div>
+  <div id="phBar"><div class="ph"><label for="phLens">Lens, wide to close</label><input type="range" id="phLens" min="8" max="82" step="0.5"></div><div class="ph"><label for="phTime">Time of day</label><input type="range" id="phTime" min="0" max="23.95" step="0.05"></div><div class="phB"><button type="button" class="sec" id="phClose">Back</button><button type="button" id="phTake">Take picture</button></div></div>
+  <div id="sheet" hidden role="dialog" aria-label="Your picture"><img id="shImg" alt="The picture you took"><div class="phB"><button type="button" class="sec" id="shBack">Take another</button><button type="button" class="sec" id="shShare" hidden>Share</button><a id="shSave" download>Save picture</a></div></div>
+</div>

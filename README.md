@@ -15,10 +15,11 @@ A free-roam motorcycle game that runs in the browser, on phone or desktop. You r
 | C | Change view |
 | F | Cruise |
 | J | Go to a ramp |
+| O | Photo mode |
 | M | Map |
 | Esc | Menu |
 
-On a phone, steer with your left thumb and use the buttons on the right. If it runs slowly, lower Menu > Graphics.
+On a phone, steer with your left thumb and use the buttons on the right. If the phone sends tilt data, you can switch on **Tilt steering** on the start screen and steer by turning the phone. If it runs slowly, lower Menu > Graphics.
 
 ## Files
 
