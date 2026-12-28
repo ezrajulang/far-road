@@ -25,6 +25,8 @@ On a phone, steer with your left thumb and use the buttons on the right. If the 
 
 - `docs/` is the website. It needs no build step to host.
 - `src/` holds the source. `python3 build.py` joins it into `docs/index.html`.
+- `src/batch.js` puts land, water, trees and roads into a few big draw lists, so a phone's processor has little to do per picture.
+- `Pace` in `src/main.js` keeps the pictures evenly spaced: it changes the picture size first, then the rate.
 - `tools/tex.c` draws the ground, road and leaf textures.
 
 To run it on your computer: `python3 -m http.server -d docs`, then open http://localhost:8000.

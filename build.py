@@ -2,7 +2,7 @@
 from pathlib import Path
 root = Path(__file__).parent
 site = 'https://ezrajulang.github.io/far-road/'  # used only for the link preview picture
-order = ['core', 'gfx', 'land', 'mk', 'roads', 'rider', 'bike', 'cars', 'vehicles', 'audio', 'fx', 'ride', 'crash', 'main', 'extras']
+order = ['core', 'gfx', 'batch', 'land', 'mk', 'roads', 'rider', 'bike', 'cars', 'vehicles', 'audio', 'fx', 'ride', 'crash', 'main', 'extras']
 page = (root / 'src/page.html').read_text().replace('%SITE%', site)
 js = '\n'.join((root / f'src/{n}.js').read_text() for n in order)
 assert '</script' not in js

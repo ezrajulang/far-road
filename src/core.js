@@ -97,6 +97,10 @@ function WorldCore(seed) {
   const edges = new Map(), buckets = new Map(), BK = 64, REACH = 62;
   const bkey = (a, b) => (a + 32768) * 65536 + (b + 32768);
   function edge(i, j, d) { const k = K(i, j) * 2 + d; let e = edges.get(k); if (e === undefined) { e = buildEdge(i, j, d); edges.set(k, e); if (e) index(e); } return e; }
+  /* the worker plans a road and its ramp ahead of time (copy, so its own store stays intact); the game only files the answer */
+  function planEdge(i, j, d) { const e = edge(i, j, d); if (!e) return { e: null, r: null }; const o = Object.assign({}, e, { A: null, B: null }); for (const k in o) if (ArrayBuffer.isView(o[k])) o[k] = o[k].slice(); return { e: o, r: rampOf(e) }; }
+  function adopt(i, j, d, m) { const k = K(i, j) * 2 + d; const h = edges.get(k); if (h !== undefined) { if (h && !rmp.has(h.id)) rmp.set(h.id, m.r); return; } const e = m.e; edges.set(k, e); if (e) { e.A = node(i, j); e.B = d ? node(i, j + 1) : node(i + 1, j); rmp.set(e.id, m.r); index(e); } }
+  const known = (i, j, d) => { const e = edges.get(K(i, j) * 2 + d); return e === null || !!e && rmp.has(e.id); };
   function buildEdge(i, j, d) {
     const A = node(i, j), B = d ? node(i, j + 1) : node(i + 1, j);
     if (hash(i, j, 10 + d) < .1 && !A.city && !B.city) return null;
@@ -352,5 +356,5 @@ function WorldCore(seed) {
     }
     return { groups, lamps, parked, trees, solids };
   }
-  return { CELL, HALF, BLK, STW, STEP, seed, pn, fbm, hash, ihash, rng, nat, natCity, forest, height, HI, surface, biome, node, edge, edges, roadNear, cityAt, ramps, rampOf, rampAt, rampY, hamlet, housesNear, genChunk, genVeg, genGrass, genHamlet, genCity, name, sstep, lerp, clamp, LEAF, N };
+  return { CELL, HALF, BLK, STW, STEP, seed, pn, fbm, hash, ihash, rng, nat, natCity, forest, height, HI, surface, biome, node, edge, edges, planEdge, adopt, known, roadNear, cityAt, ramps, rampOf, rampAt, rampY, hamlet, housesNear, genChunk, genVeg, genGrass, genHamlet, genCity, name, sstep, lerp, clamp, LEAF, N };
 }

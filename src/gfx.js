@@ -64,6 +64,9 @@ T3.ShaderChunk.lights_fragment_begin = T3.ShaderChunk.lights_fragment_begin.repl
 function hook(m, key, fn) { m.onBeforeCompile = s => { Object.assign(s.uniforms, U); if (fn) fn(s); }; m.customProgramCacheKey = () => key; return m; }
 const rep = (s, a, b) => { if (!s.includes(a)) console.warn('shader hook missing', a); return s.replace(a, b); };
 
+/* the headlight stays in the light list all day (adding a light at dusk would rebuild every shader), and costs nothing while it is off */
+{ const c = T3.ShaderChunk.lights_fragment_begin, a = 'getSpotLightInfo( spotLight, geometryPosition, directLight );', b = 'RE_Direct( directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight );', i = c.indexOf(a), j = c.indexOf(b, i); if (i > 0 && j > 0) T3.ShaderChunk.lights_fragment_begin = c.slice(0, i) + 'if(spotLight.color.r>0.){ ' + c.slice(i, j + b.length) + ' }' + c.slice(j + b.length); else console.warn('spot light chunk not found'); }
+
 /* full screen helper */
 const fsCam = new T3.OrthographicCamera(-1, 1, 1, -1, 0, 1), fsGeo = new T3.BufferGeometry(); fsGeo.setAttribute('position', new T3.BufferAttribute(new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]), 3)); fsGeo.setAttribute('uv', new T3.BufferAttribute(new Float32Array([0, 0, 2, 0, 0, 2]), 2));
 const fsMesh = new T3.Mesh(fsGeo); fsMesh.frustumCulled = false; const fsScene = new T3.Scene(); fsScene.add(fsMesh);
@@ -125,15 +128,15 @@ const Sky = {
           gl_FragColor=vec4(s*c.a+c.rgb,1.); }` }));
     this.dome.frustumCulled = false; this.dome.renderOrder = 5; this.dome.onBeforeRender = (r, s, cam) => { const m = this.dome.material.uniforms; m.iP.value.copy(cam.projectionMatrixInverse); m.iV.value.copy(cam.matrixWorld); };
   },
-  pano(q) { if (this.c) this.c.forEach(r => r.dispose()); this.w = q.cloudW; this.h = this.w >> 2; this.c = [0, 1].map(() => RT(this.w, this.h, { wrapS: T3.RepeatWrapping })); U.tCA.value = this.c[0].texture; U.tCB.value = this.c[1].texture; this.front = 0; this.col = -1; this.cols = 32; this.age = 99; this.mixT = 1; },
+  pano(q) { if (this.c) this.c.forEach(r => r.dispose()); this.w = q.cloudW; this.h = this.w >> 2; this.c = [0, 1].map(() => RT(this.w, this.h, { wrapS: T3.RepeatWrapping })); U.tCA.value = this.c[0].texture; U.tCB.value = this.c[1].texture; this.front = 0; this.col = -1; this.cols = 128; this.age = 99; this.mixT = 1; },
   drawAtmo() { blit(this.mA, this.atmo); },
   /* clouds are ray marched into a panorama a few columns per frame, then cross-faded */
   step(n, dt) {
-    if (this.col < 0) { this.age += dt; if (this.age > 5) { this.col = 0; this.age = 0; } }
+    if (this.col < 0) { this.age += dt; if (this.age > 3) { this.col = 0; this.age = 0; } }
     if (this.col >= 0) { const b = this.c[1 - this.front], cw = this.w / this.cols; for (; n > 0 && this.col < this.cols; n--, this.col++) { b.scissorTest = true; b.scissor.set(this.col * cw, 0, cw, this.h); b.viewport.set(0, 0, this.w, this.h); blit(this.mC, b); } if (this.col >= this.cols && this.mixT >= 1) { this.front = 1 - this.front; this.col = -1; this.mixT = 0; } }
     if (this.mixT < 1) this.mixT = Math.min(1, this.mixT + dt / 4.5); const e = this.mixT; U.uCMix.value = this.front ? e : 1 - e;
   },
-  full() { this.col = 0; this.mixT = 1; this.step(99, 0); this.mixT = 1; U.uCMix.value = this.front; }
+  full() { this.col = 0; this.mixT = 1; this.step(999, 0); this.mixT = 1; U.uCMix.value = this.front; }
 };
 
 /* post: bloom, sun shafts, tone map, grade */

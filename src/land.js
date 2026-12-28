@@ -2,7 +2,7 @@
 const Gen = {
   q: [], busy: 0, id: 0, cb: new Map(), w: [], max: 4,
   start(seed) {
-    this.w.forEach(x => x.w && x.w.terminate()); this.w = []; this.q = []; this.cb.clear(); this.busy = 0;
+    this.w.forEach(x => x.w && x.w.terminate()); this.w = []; this.q = []; this.done = []; this.cb.clear(); this.busy = 0;
     const n = clamp((navigator.hardwareConcurrency || 4) - 2, 1, 3);
     try {
       const src = `const W=(${WorldCore.toString()})(${seed});const T=(o,l)=>{if(!o||typeof o!=='object')return l;if(ArrayBuffer.isView(o)){if(!l.includes(o.buffer))l.push(o.buffer);return l}for(const k in o)T(o[k],l);return l};onmessage=e=>{const m=e.data;let r=null;try{r=W[m.f](...m.a)}catch(x){console.error(x)}postMessage({id:m.id,r},T(r,[]))};`;
@@ -23,7 +23,7 @@ const Gen = {
 };
 const attr = (a, n, norm) => new T3.BufferAttribute(a, n, !!norm);
 
-const terrainMat = hook(new T3.MeshLambertMaterial(), 'terrain2', s => {
+const terrainMat = flat(hook(new T3.MeshLambertMaterial(), 'terrain2', s => {
   s.vertexShader = rep(s.vertexShader, '#include <common>', '#include <common>\nattribute vec4 aCol, aAux; varying vec4 vCol, vAux; varying vec3 vN0;');
   s.vertexShader = rep(s.vertexShader, '#include <begin_vertex>', '#include <begin_vertex>\nvCol=aCol; vAux=aAux; vN0=normal;');
   s.fragmentShader = rep(s.fragmentShader, '#include <common>', '#include <common>\n#define TERR\nvarying vec4 vCol, vAux; varying vec3 vN0; uniform float uTreeR; vec3 gWN;' + TEXLIB + `
@@ -48,7 +48,7 @@ const terrainMat = hook(new T3.MeshLambertMaterial(), 'terrain2', s => {
     float sn=smoothstep(238.,285.,wp.y+(n3.r-.5)*110.+(n2.r-.5)*26.)*(1.-smoothstep(.34,.56,slope)); col=mix(col,vec3(.80,.84,.90)*(.9+.12*n2.r),sn); gWN=normalize(mix(gWN,N0,sn*.8));
     col*=mix(1.,.42,(1.-smoothstep(.05,.55,wp.y))); col*=1.-.34*uWet*(1.-sn); diffuseColor.rgb=col;`);
   s.fragmentShader = rep(s.fragmentShader, '#include <normal_fragment_maps>', 'normal=normalize((viewMatrix*vec4(gWN,0.)).xyz);');
-});
+}));
 
 /* water */
 function makeWaterNormals() { const S = 256, src = U.tNoise.value.image.data, d = new Uint8Array(S * S * 4), H = (x, y) => { const k = (((y * 2) & 511) * 512 + ((x * 2) & 511)) * 4; return src[k] * .8 + src[k + 1] * .45; }; for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) { const k = (y * S + x) * 4; d[k] = clamp(128 + (H(x + 1, y) - H(x - 1, y)) * 1.8, 0, 255); d[k + 1] = clamp(128 + (H(x, y + 1) - H(x, y - 1)) * 1.8, 0, 255); d[k + 2] = 255; d[k + 3] = 255; } const t = new T3.DataTexture(d, S, S); t.wrapS = t.wrapT = T3.RepeatWrapping; t.magFilter = T3.LinearFilter; t.minFilter = T3.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 8; t.needsUpdate = true; return t; }
@@ -69,34 +69,39 @@ function makeWater() {
         float al=clamp(max(1.-exp(-dep*1.5),F)+fw*.5,0.,1.)*smoothstep(-.12,.12,vDep); gl_FragColor=vec4(applyFog(col,vWPos),al); }` });
 }
 
-/* terrain quadtree */
+/* terrain quadtree: every tile has the same grid, so tiles of one size group share buffers and go out in one command */
 const Land = {
-  root: 4096, min: 128, K: 1.45, cache: new Map(), grp: new T3.Group(), frame: 0, idx: null, water: [], loaded: 0,
-  init(k, res) { this.K = k; this.res = res; const n = res + 3, mk = st => { const C = [0], a = []; for (let i = 1; i <= res + 1; i += st) C.push(i); C.push(res + 2); for (let b = 0; b < C.length - 1; b++) for (let c = 0; c < C.length - 1; c++) { const p = C[b] * n + C[c], q = C[b] * n + C[c + 1], r = C[b + 1] * n + C[c], s = C[b + 1] * n + C[c + 1]; a.push(p, r, q, q, r, s); } return new T3.BufferAttribute(Uint16Array.from(a), 1); }; this.idx = mk(1); this.idx2 = mk(2); },
-  /* the mirror image in the water uses a coarser grid */
-  coarse(on) { const i = on ? this.idx2 : this.idx; for (const m of this.shown) m.geometry.index = i; }, shown: [],
-  reset() { for (const c of this.cache.values()) this.kill(c); this.cache.clear(); },
-  kill(c) { if (c.job) c.job.dead = true; if (c.mesh) { this.grp.remove(c.mesh); c.mesh.geometry.dispose(); } if (c.wat) { this.grp.remove(c.wat); c.wat.geometry.dispose(); } },
+  root: 4096, min: 128, K: 1.45, cache: new Map(), grp: new T3.Group(), frame: 0, water: [], loaded: 0, shown: [], dirty: true, at: [1e9, 0, 0],
+  init(k, res) {
+    this.K = k; this.res = res; const n = res + 3, mk = st => { const C = [0], a = []; for (let i = 1; i <= res + 1; i += st) C.push(i); C.push(res + 2); for (let b = 0; b < C.length - 1; b++) for (let c = 0; c < C.length - 1; c++) { const p = C[b] * n + C[c], q = C[b] * n + C[c + 1], r = C[b + 1] * n + C[c], s = C[b + 1] * n + C[c + 1]; a.push(p, r, q, q, r, s); } return a; };
+    if (this.B) for (const q of [...this.B, this.wb]) { q.free(); this.grp.remove(q.g); } const slots = Math.floor(65534 / (n * n)), grid = { slots, nv: n * n, a: mk(1), b: mk(2) }, F = Float32Array, C8 = Uint8Array, at = { position: [3, F], normal: [3, F], aCol: [4, C8, true], aAux: [4, C8, true] };
+    /* near ground first, far ground last: what is hidden is then skipped. The mirror image in the water uses the coarser grid b */
+    this.B = [[-.3, 1600], [-.2, 6000], [-.1, 60000]].map(([order, lim]) => new Batch({ mat: terrainMat, at, V: slots * n * n, grid, order, lim, mirror: true, sort: true })); const w = res / 2 + 1; this.wb = new Batch({ mat: waterMat, at: { position: [3, F] }, V: 40 * w * w, I: 64000, order: 10, lim: 60000, recv: false }); for (const q of [...this.B, this.wb]) this.grp.add(q.g);
+  },
+  reset() { for (const c of this.cache.values()) this.kill(c); this.cache.clear(); this.shown = []; this.water = []; this.dirty = true; },
+  kill(c) { if (c.job) c.job.dead = true; if (c.mesh) c.mesh.b.remove(c.mesh); if (c.wat) c.wat.b.remove(c.wat); c.mesh = c.wat = null; },
   get(x, z, s, d) {
-    const k = s + '_' + x + '_' + z; let c = this.cache.get(k);
+    const k = ((x / 128 + 262144) * 524288 + (z / 128 + 262144)) * 64 + (s >> 7); let c = this.cache.get(k);
     if (!c) { c = { k, x, z, s, mesh: null, wat: null, used: 0 }; this.cache.set(k, c); c.job = Gen.add('genChunk', [x, z, s, this.res], 0, r => this.make(c, r)); }
     c.used = this.frame; if (c.job && !c.mesh) c.job.pri = d / s + (s >= 2048 ? -3 : 0); return c;
   },
   make(c, r) {
-    const g = new T3.BufferGeometry(); g.setIndex(this.idx); g.setAttribute('position', attr(r.pos, 3)); g.setAttribute('normal', attr(r.nor, 3)); g.setAttribute('aCol', attr(r.col, 4, true)); g.setAttribute('aAux', attr(r.aux, 4, true));
-    const h = c.s / 2; g.boundingSphere = new T3.Sphere(new V3(h, (r.lo + r.hi) / 2, h), Math.hypot(h, h, (r.hi - r.lo) / 2) + 2); const m = new T3.Mesh(g, terrainMat); m.position.set(c.x, 0, c.z); m.matrixAutoUpdate = false; m.updateMatrix(); m.receiveShadow = true; m.layers.enable(1); m.visible = false; this.grp.add(m); c.mesh = m; c.job = null; this.loaded++;
-    if (r.water) { const w = new T3.BufferGeometry(); w.setAttribute('position', attr(r.water.pos, 3)); w.setIndex(attr(r.water.idx, 1)); w.boundingSphere = new T3.Sphere(new V3(h, 0, h), h * 1.42); const q = new T3.Mesh(w, waterMat); q.position.set(c.x, 0, c.z); q.matrixAutoUpdate = false; q.updateMatrix(); q.renderOrder = 10; q.visible = false; this.grp.add(q); c.wat = q; }
+    const h = c.s / 2; c.mesh = this.B[c.s <= 256 ? 0 : c.s <= 1024 ? 1 : 2].add({ position: r.pos, normal: r.nor, aCol: r.col, aAux: r.aux }, null, c.x, c.z, c.x + h, (r.lo + r.hi) / 2, c.z + h, Math.hypot(h, h, (r.hi - r.lo) / 2) + 2); c.mesh.on = false; c.job = null; this.loaded++; this.dirty = true;
+    if (r.water) { c.wat = this.wb.add({ position: r.water.pos }, r.water.idx, c.x, c.z, c.x + h, 0, c.z + h, h * 1.42); c.wat.on = false; }
   },
-  show(c) { c.mesh.visible = true; this.shown.push(c.mesh); if (c.wat) { c.wat.visible = true; this.water.push(c.wat); } },
+  show(c) { c.mesh.on = true; this.shown.push(c.mesh); if (c.wat) { c.wat.on = true; this.water.push(c.wat); } },
+  dist(x, z, s, px, pz) { const dx = Math.max(x - px, 0, px - x - s), dz = Math.max(z - pz, 0, pz - z - s); return Math.sqrt(dx * dx + dz * dz); },
   walk(x, z, s, px, pz) {
-    const dx = Math.max(x - px, 0, px - x - s), dz = Math.max(z - pz, 0, pz - z - s), d = Math.hypot(dx, dz), c = this.get(x, z, s, d);
-    if (s > this.min && d < s * this.K) { const h = s / 2, k = [[x, z], [x + h, z], [x, z + h], [x + h, z + h]].map(p => this.get(p[0], p[1], h, Math.hypot(Math.max(p[0] - px, 0, px - p[0] - h), Math.max(p[1] - pz, 0, pz - p[1] - h)))); if (k.every(q => q.mesh)) { k.forEach(q => this.walk(q.x, q.z, h, px, pz)); return; } }
+    const d = this.dist(x, z, s, px, pz), c = this.get(x, z, s, d);
+    if (s > this.min && d < s * this.K) { const h = s / 2, D = this.dist, k0 = this.get(x, z, h, D(x, z, h, px, pz)), k1 = this.get(x + h, z, h, D(x + h, z, h, px, pz)), k2 = this.get(x, z + h, h, D(x, z + h, h, px, pz)), k3 = this.get(x + h, z + h, h, D(x + h, z + h, h, px, pz)); if (k0.mesh && k1.mesh && k2.mesh && k3.mesh) { this.walk(x, z, h, px, pz); this.walk(x + h, z, h, px, pz); this.walk(x, z + h, h, px, pz); this.walk(x + h, z + h, h, px, pz); return; } }
     if (c.mesh) this.show(c);
   },
+  /* the choice of tiles only changes when the camera has moved or a tile has arrived */
   update(px, pz, rad) {
-    this.frame++; for (const c of this.cache.values()) if (c.mesh) { c.mesh.visible = false; if (c.wat) c.wat.visible = false; } this.water.length = 0; this.shown.length = 0;
+    if (!this.dirty && Math.hypot(px - this.at[0], pz - this.at[1]) < 3) return; this.at = [px, pz]; this.dirty = false;
+    this.frame++; for (const m of this.shown) m.on = false; for (const m of this.water) m.on = false; this.water.length = 0; this.shown.length = 0;
     const R = this.root, a0 = Math.floor((px - rad) / R), a1 = Math.floor((px + rad) / R), b0 = Math.floor((pz - rad) / R), b1 = Math.floor((pz + rad) / R); for (let a = a0; a <= a1; a++) for (let b = b0; b <= b1; b++) this.walk(a * R, b * R, R, px, pz);
-    if (this.cache.size > 420) for (const c of this.cache.values()) if (this.frame - c.used > 240) { this.kill(c); this.cache.delete(c.k); }
+    if (this.cache.size > 330) { let n = 0; for (const c of this.cache.values()) if (this.frame - c.used > 40) { this.kill(c); this.cache.delete(c.k); if (++n > 3) break; } }
   }
 };
 
@@ -185,15 +190,15 @@ const Veg = {
     this.depth = new T3.MeshDepthMaterial({ depthPacking: T3.RGBADepthPacking, map: this.tex, alphaTest: .35, side: T3.DoubleSide }); this.depth.onBeforeCompile = s => { Object.assign(s.uniforms, U, trunkU, sU); vtx(s); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>').replace('varying vec3 vTint, vTrunk;', 'vec3 vTint, vTrunk;').replace('varying float vAo, vFade;', 'float vAo, vFade;'); };
     this.nearMeshes = this.geos.map((g, k) => { const cap = 900, ig = new T3.InstancedBufferGeometry(); ig.index = g.index; for (const n in g.attributes) ig.setAttribute(n, g.attributes[n]); const a = new T3.InstancedBufferAttribute(new Float32Array(cap * 4), 4), b = new T3.InstancedBufferAttribute(new Float32Array(cap * 4), 4); a.usage = b.usage = T3.DynamicDrawUsage; ig.setAttribute('iA', a); ig.setAttribute('iB', b); ig.instanceCount = 0; const m = new T3.Mesh(ig, k === 8 ? this.rockMat : this.mat); m.frustumCulled = false; m.castShadow = true; m.receiveShadow = true; m.customDepthMaterial = this.depth; this.grp.add(m); return m; });
     this.bake(trunkU);
-    const quad = new T3.BufferGeometry(); this.quadP = attr(new Float32Array([-.5, 0, 0, .5, 0, 0, .5, 1, 0, -.5, 1, 0]), 3); this.quadN = attr(new Float32Array([0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1]), 3); this.quadU = attr(new Float32Array([0, 0, 1, 0, 1, 1, 0, 1]), 2); this.quadI = attr(new Uint16Array([0, 1, 2, 0, 2, 3]), 1);
     const size = { uTS: { value: TS.map(a => new T3.Vector2(a[0], a[1])) }, tN: { value: this.bakeN.texture } };
-    this.bmat = hook(new T3.MeshLambertMaterial({ map: this.bakeA.texture, alphaTest: .4 }), 'bill', s => {
+    this.bmat = flat(hook(new T3.MeshLambertMaterial({ map: this.bakeA.texture, alphaTest: .4 }), 'bill', s => {
       Object.assign(s.uniforms, trunkU, size); s.vertexShader = rep(s.vertexShader, '#include <common>', '#include <common>\n#define CUSTOM_WPOS\n' + INST.replace('attribute float aAO;', '') + ' uniform vec3 uTrunk[9]; uniform vec2 uTS[9]; varying vec3 vRt,vTo; varying vec2 vB; vec3 cwp;');
-      s.vertexShader = rep(s.vertexShader, '#include <begin_vertex>', 'int sp=int(iB.x); vec2 sz=uTS[sp]*iA.w; if(sp<8) sz.y*=.86+.30*fract(iA.x*.731+iA.z*.377); vec3 to=cameraPosition-iA.xyz; vFade=length(to); vec3 tn=normalize(vec3(to.x,0.,to.z)); vec3 rt=vec3(tn.z,0.,-tn.x); float gone=step(vFade,uNearR*.8); vec3 transformed=iA.xyz+rt*position.x*sz.x+vec3(0.,(position.y*sz.y-.25*iA.w)*(1.-gone),0.); cwp=transformed; vRt=rt; vTo=tn; vTint=iB.yzw; vTrunk=uTrunk[sp]; vAo=1.; vB=vec2((float(sp)+uv.x*.98+.01)/9.,uv.y);');
+      s.vertexShader = rep(s.vertexShader, '#include <begin_vertex>', 'int cn=gl_VertexID&3; vec2 cq=vec2(cn==1||cn==2?.5:-.5,cn>1?1.:0.); int sp=int(iB.x); vec2 sz=uTS[sp]*iA.w; if(sp<8) sz.y*=.86+.30*fract(iA.x*.731+iA.z*.377); vec3 to=cameraPosition-iA.xyz; vFade=length(to); vec3 tn=normalize(vec3(to.x,0.,to.z)); vec3 rt=vec3(tn.z,0.,-tn.x); float gone=step(vFade,uNearR*.8); vec3 transformed=iA.xyz+rt*cq.x*sz.x+vec3(0.,(cq.y*sz.y-.25*iA.w)*(1.-gone),0.); cwp=transformed; vRt=rt; vTo=tn; vTint=iB.yzw; vTrunk=uTrunk[sp]; vAo=1.; vB=vec2((float(sp)+(cq.x+.5)*.98+.01)/9.,cq.y);').replace('#include <beginnormal_vertex>', 'vec3 objectNormal=vec3(0.,0.,1.);').replace('#include <uv_vertex>', '');
       s.fragmentShader = rep(s.fragmentShader, '#include <common>', '#include <common>\nvarying vec3 vTint,vTrunk,vRt,vTo; varying float vFade; varying vec2 vB; uniform float uNearR,uTreeR; uniform sampler2D tN; float gMask;' + DITH);
       s.fragmentShader = rep(s.fragmentShader, '#include <map_fragment>', 'vec4 t=texture2D(map,vB); float dd=dith(gl_FragCoord.xy); if(smoothstep(uNearR*.86,uNearR,vFade)<=dd) discard; if(smoothstep(uTreeR*.8,uTreeR,vFade)>dd) discard; float lod=clamp(log2(vFade/180.),0.,3.); t.a*=1.+lod*.28; gMask=t.g; diffuseColor=vec4(mix(vTrunk,vTint,t.g)*t.r*mix(1.45,1.80,t.g),t.a);');
       s.fragmentShader = rep(s.fragmentShader, '#include <normal_fragment_begin>', 'float faceDirection=1.; vec3 bn=texture2D(tN,vB).xyz*2.-1.; vec3 wn=normalize(vRt*bn.x+vec3(0.,1.,0.)*bn.y+vTo*bn.z*.8); vec3 normal=normalize((viewMatrix*vec4(wn,0.)).xyz); vec3 nonPerturbedNormal=normal;'); s.fragmentShader = rep(s.fragmentShader, '#include <lights_fragment_begin>', '#include <lights_fragment_begin>\n' + LEAFLIGHT);
-    });
+    }));
+    this.bb = new Batch({ mat: this.bmat, at: { iA: [4, Float32Array], iB: [4, Float32Array] }, V: 32768, I: 49152, mirror: true, recv: false, home: false }); this.grp.add(this.bb.g);
   },
   tune(q) { this.q = q; U.uNearR.value = q.nearTrees; U.uTreeR.value = q.treeR; this.dens = q.treeDens; this.reset(); },
   bake() {
@@ -203,9 +208,10 @@ const Veg = {
     [[this.bakeA, mA, 0x99ff00], [this.bakeN, mN, 0x80b0ff]].forEach(([rt, mat, col]) => { R3.setRenderTarget(rt); R3.setClearColor(new T3.Color().setHex(col, T3.LinearSRGBColorSpace), 0); rt.scissorTest = false; rt.viewport.set(0, 0, rt.width, rt.height); fsMesh.material = fsMat('uniform vec3 c; void main(){ gl_FragColor=vec4(c,0.); }', { c: { value: new T3.Color().setHex(col, T3.LinearSRGBColorSpace) } }, { blending: T3.NoBlending }); R3.clear(); R3.render(fsScene, fsCam); this.geos.forEach((g, k) => { m.geometry = g; m.material = mat; mat.uniforms.k.value = k === 8 ? 1 : 0; const s = TS[k], cam = new T3.OrthographicCamera(-s[0] / 2, s[0] / 2, s[1] - .25, -.25, .1, 60); cam.position.set(0, 0, 30); rt.viewport.set(k * w, 0, w, h); rt.scissor.set(k * w, 0, w, h); rt.scissorTest = true; R3.setRenderTarget(rt); R3.render(sc, cam); }); });
     R3.autoClear = true; R3.setClearColor(cc, ca); R3.setRenderTarget(null);
   },
-  bill(d, x, z, s, lo, hi) { const g = new T3.InstancedBufferGeometry(); g.index = this.quadI; g.setAttribute('position', this.quadP); g.setAttribute('normal', this.quadN); g.setAttribute('uv', this.quadU); g.setAttribute('iA', new T3.InstancedBufferAttribute(d.A, 4)); g.setAttribute('iB', new T3.InstancedBufferAttribute(d.B, 4)); g.instanceCount = d.A.length / 4; g.boundingSphere = new T3.Sphere(new V3(x + s / 2, (lo + hi) / 2 + 6, z + s / 2), Math.hypot(s * .72, (hi - lo) / 2 + 10)); const m = new T3.Mesh(g, this.bmat); m.matrixAutoUpdate = false; m.layers.enable(1); return m; },
-  addSet(d, x, z, s) { let lo = 1e9, hi = -1e9; for (let i = 1; i < d.A.length; i += 4) { lo = Math.min(lo, d.A[i]); hi = Math.max(hi, d.A[i]); } if (!d.A.length) return { d, m: null, x, z, s }; const m = this.bill(d, x, z, s, lo, hi); this.grp.add(m); return { d, m, x, z, s }; },
-  drop(t) { if (t.job) t.job.dead = true; if (t.m) { this.grp.remove(t.m); t.m.geometry.dispose(); } },
+  /* four corners per tree; the shader turns them to face the camera */
+  bill(d, x, z, s, lo, hi) { const n = Math.min(8192, d.A.length / 4), A = new Float32Array(n * 16), B = new Float32Array(n * 16), I = new Uint16Array(n * 6); for (let i = 0; i < n; i++) { for (let c = 0; c < 4; c++) for (let q = 0; q < 4; q++) { A[i * 16 + c * 4 + q] = d.A[i * 4 + q]; B[i * 16 + c * 4 + q] = d.B[i * 4 + q]; } const k = i * 4; I.set([k, k + 1, k + 2, k, k + 2, k + 3], i * 6); } return this.bb.add({ iA: A, iB: B }, I, 0, 0, x + s / 2, (lo + hi) / 2 + 6, z + s / 2, Math.hypot(s * .72, (hi - lo) / 2 + 10)); },
+  addSet(d, x, z, s) { let lo = 1e9, hi = -1e9; for (let i = 1; i < d.A.length; i += 4) { lo = Math.min(lo, d.A[i]); hi = Math.max(hi, d.A[i]); } if (!d.A.length) return { d, m: null, x, z, s }; const m = this.bill(d, x, z, s, lo, hi); return { d, m, x, z, s }; },
+  drop(t) { if (t.job) t.job.dead = true; if (t.m) { this.bb.remove(t.m); t.m = null; } },
   reset() { for (const t of this.tiles.values()) this.drop(t); this.tiles.clear(); this.lx = 1e9; },
   update(px, pz) {
     const S = this.size, R = this.q.treeR, a0 = Math.floor((px - R) / S), a1 = Math.floor((px + R) / S), b0 = Math.floor((pz - R) / S), b1 = Math.floor((pz + R) / S);
