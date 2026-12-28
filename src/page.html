@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Far Road motorcycle ride</title>
+<meta name="description" content="Ride a classic scrambler through an endless world of lakes, mountains, forests and towns. Free to play in the browser, on phone or desktop.">
+<meta name="theme-color" content="#26332e">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="Far Road">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Far Road">
+<meta property="og:description" content="Ride a classic scrambler through a world with no end. Plays in the browser, on phone or desktop.">
+<meta property="og:image" content="%SITE%preview.jpg">
+<meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600&display=swap">
+<style>
+:root{color-scheme:dark;--ink:#fbf7ec;--deep:#1c2622;--go:#c8501a;--glass:rgba(22,30,27,.52);--l:max(16px,env(safe-area-inset-left,0px));--r:max(16px,env(safe-area-inset-right,0px));--t:max(14px,env(safe-area-inset-top,0px));--b:max(16px,env(safe-area-inset-bottom,0px))}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;margin:0;overflow:hidden;background:#26332e;color:var(--ink);font:500 16px/1.45 Barlow,system-ui,sans-serif;user-select:none;-webkit-user-select:none;touch-action:none;overscroll-behavior:none}
+canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block;outline:0;touch-action:none}
+button{font:inherit;color:inherit;border:0;background:none;padding:0;cursor:pointer;touch-action:manipulation}
+button:focus-visible,input:focus-visible{outline:3px solid #ffd9a8;outline-offset:3px}
+h1,h2,.big,.cond{font-family:"Barlow Condensed","Arial Narrow",sans-serif}
+.play .title,body:not(.play) .hud{opacity:0;pointer-events:none;visibility:hidden}
+/* title */
+.title{position:fixed;inset:0;display:flex;flex-direction:column;justify-content:flex-end;padding:var(--t) var(--r) calc(var(--b) + 14px) var(--l);transition:opacity .7s,visibility .7s;pointer-events:none;background:linear-gradient(0deg,rgba(16,22,20,.72),rgba(16,22,20,.18) 46%,rgba(16,22,20,0) 66%)}
+.title>*{pointer-events:auto}.title p{max-width:440px}
+h1{font-weight:700;white-space:nowrap;font-size:clamp(56px,min(15vw,25vh),132px);line-height:.86;margin:0 0 12px;letter-spacing:-.012em;text-shadow:0 2px 30px rgba(0,0,0,.28)}
+.title p{margin:0 0 18px;font-size:17px;text-shadow:0 1px 10px rgba(0,0,0,.5);text-wrap:pretty}
+.row{display:flex;align-items:center;gap:22px;flex-wrap:wrap}
+#go{background:var(--go);color:#fff;font:700 26px/1 "Barlow Condensed",sans-serif;height:58px;padding:0 44px 3px;border-radius:6px;box-shadow:0 8px 26px rgba(0,0,0,.35),inset 0 1px 0 rgba(255,255,255,.28)}
+#go:disabled{background:#4c564f;color:#c9cdbf;box-shadow:none}
+#go:not(:disabled):hover{background:#dc5e24}
+#paints{display:flex;gap:4px}
+#paints button{width:44px;height:44px;display:grid;place-items:center;border-radius:50%}
+#paints button::before{content:"";width:28px;height:28px;border-radius:50%;background:linear-gradient(135deg,var(--a) 0 58%,var(--b) 58%);box-shadow:0 0 0 2px rgba(255,255,255,.35),0 2px 8px rgba(0,0,0,.4)}
+#paints button[aria-pressed=true]::before{box-shadow:0 0 0 2px #1c2622,0 0 0 5px var(--ink)}
+#load{height:5px;width:min(320px,100%);background:rgba(255,255,255,.22);border-radius:3px;overflow:hidden;margin-top:20px;transition:opacity .6s}
+#load:has(p){height:auto;background:none;overflow:visible}#load.done{opacity:0}
+#bar{height:100%;background:var(--ink);transform-origin:0 0;transform:scaleX(.05);transition:transform .25s}
+/* in the ride */
+.hud{transition:opacity .4s}
+.nohud .hud{opacity:0!important;pointer-events:none!important}.nohud .hud *{pointer-events:none!important}
+#dash{position:fixed;right:var(--r);bottom:var(--b);text-align:right;text-shadow:0 1px 8px rgba(0,0,0,.55);pointer-events:none;width:176px}
+#dash .big{font-weight:600;font-size:76px;line-height:.8;font-variant-numeric:tabular-nums}
+#dash small{font-size:17px;font-weight:500}
+#dash .g{display:inline-block;min-width:30px;font:600 24px/30px "Barlow Condensed",sans-serif;background:var(--glass);border-radius:4px;text-align:center;margin-left:8px;vertical-align:3px}
+#rv{height:4px;margin-top:12px;background:rgba(255,255,255,.28);border-radius:2px;overflow:hidden}#rev{height:100%;background:var(--ink);transform-origin:100% 0;transform:scaleX(.1)}
+#map{position:fixed;left:var(--l);top:var(--t);width:128px;height:128px;border-radius:50%;overflow:hidden;box-shadow:0 0 0 3px rgba(251,247,236,.88),0 6px 22px rgba(0,0,0,.35);transition:width .25s,height .25s,border-radius .25s;background:#d8d8bd}
+#map.big{width:min(560px,72vh,calc(100vw - 32px));height:min(560px,72vh,calc(100vw - 32px));border-radius:10px;z-index:4}
+#mapc{width:100%;height:100%;display:block}
+.top{position:fixed;right:var(--r);top:var(--t);display:flex;gap:8px}
+.btn{height:44px;min-width:44px;padding:0 14px;border-radius:6px;background:var(--glass);font:600 18px/44px "Barlow Condensed",sans-serif;text-shadow:0 1px 3px rgba(0,0,0,.4)}
+.btn:hover{background:rgba(22,30,27,.74)}.btn[aria-pressed=true]{background:var(--ink);color:var(--deep);text-shadow:none}
+#place{position:fixed;left:50%;top:21%;transform:translate(-50%,8px);text-align:center;opacity:0;transition:opacity 1s,transform 1.4s;pointer-events:none;text-shadow:0 2px 22px rgba(0,0,0,.55);white-space:nowrap}
+#place.on{opacity:1;transform:translate(-50%,0)}#plN{font-size:clamp(40px,7vw,68px);font-weight:700;line-height:.95}#plK{font-size:18px}
+#toast{position:fixed;left:50%;top:calc(var(--t) + 58px);transform:translateX(-50%);background:var(--glass);border-radius:6px;padding:7px 16px;opacity:0;transition:opacity .3s;pointer-events:none;text-align:center;max-width:calc(100vw - 32px);width:max-content}
+#toast.on{opacity:1}.nohud #toast:not(.force){opacity:0}
+#keys{position:fixed;left:50%;bottom:calc(var(--b) + 8px);transform:translateX(-50%);display:flex;flex-wrap:wrap;justify-content:center;gap:6px 18px;background:var(--glass);border-radius:8px;padding:10px 18px;opacity:0;transition:opacity .8s;pointer-events:none;width:max-content;max-width:min(690px,calc(100vw - 420px))}
+#keys.on{opacity:1}#keys b,.klist b{font:600 17px/1.2 "Barlow Condensed",sans-serif;background:rgba(251,247,236,.18);border-radius:3px;padding:1px 7px;margin-right:5px}
+.touch #keys{display:none}.pads{display:none}.touch .pads{display:block}
+.pad{position:fixed;background:rgba(251,247,236,.17);box-shadow:inset 0 0 0 1.5px rgba(251,247,236,.42);border-radius:14px;font:600 20px/1 "Barlow Condensed",sans-serif;display:grid;place-items:center;touch-action:none;text-shadow:0 1px 3px rgba(0,0,0,.4)}
+.pad.dn{background:rgba(251,247,236,.78);color:var(--deep);text-shadow:none}
+#gas{right:var(--r);bottom:var(--b);width:84px;height:136px}#brk{right:calc(var(--r) + 96px);bottom:var(--b);width:84px;height:100px}
+#bWh{right:var(--r);bottom:calc(var(--b) + 148px);width:84px;height:50px}#bWave{right:calc(var(--r) + 96px);bottom:calc(var(--b) + 112px);width:84px;height:50px}
+#steer{position:fixed;width:132px;height:52px;margin:-26px 0 0 -66px;border-radius:26px;background:var(--glass);opacity:0;transition:opacity .2s;pointer-events:none}#steer.on{opacity:1}#knob{position:absolute;left:44px;top:4px;width:44px;height:44px;border-radius:50%;background:rgba(251,247,236,.85)}
+.hint{position:fixed;left:var(--l);bottom:calc(var(--b) + 6px);font-size:15px;text-shadow:0 1px 6px rgba(0,0,0,.7);pointer-events:none;animation:ho 1.5s 9s forwards}@keyframes ho{to{opacity:0}}
+.touch #dash{right:auto;left:50%;transform:translateX(-50%);text-align:center;width:150px}.touch #dash .big{font-size:52px}.touch #rev{transform-origin:0 0}
+.touch #map:not(.big){width:96px;height:96px}
+@media(max-width:560px){.touch #dash{bottom:auto;top:calc(var(--t) + 108px);left:calc(var(--l) + 48px);width:96px}.touch #dash .big{font-size:42px}.touch #dash small,.touch #rv{display:none}#place{top:30%}#toast{top:calc(var(--t) + 62px)}.btn{padding:0 11px}#keys{display:none}}
+/* settings */
+#panel{position:fixed;inset:0 0 0 auto;width:min(400px,100vw);background:rgba(24,33,29,.93);padding:var(--t) max(20px,var(--r)) calc(var(--b) + 12px) 20px;overflow-y:auto;touch-action:pan-y;z-index:9;box-shadow:-20px 0 60px rgba(0,0,0,.3)}
+#panel[hidden]{display:none}#panel h2{font-size:34px;font-weight:700;line-height:1;margin:6px 0 14px}
+#panel .f{margin:0 0 15px}#panel .lb{display:flex;justify-content:space-between;margin-bottom:6px}
+.seg{display:flex;background:rgba(251,247,236,.11);border-radius:6px;padding:3px}.seg button{flex:1;height:42px;border-radius:4px;font:600 18px/1 "Barlow Condensed",sans-serif}.seg button[aria-pressed=true]{background:var(--ink);color:var(--deep)}
+input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:44px;margin:-8px 0;background:none;touch-action:none}input[type=range]::-webkit-slider-runnable-track{height:6px;border-radius:3px;background:rgba(251,247,236,.3)}input[type=range]::-moz-range-track{height:6px;border-radius:3px;background:rgba(251,247,236,.3)}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:26px;height:26px;margin-top:-10px;border-radius:50%;background:var(--ink)}input[type=range]::-moz-range-thumb{width:26px;height:26px;border:0;border-radius:50%;background:var(--ink)}
+#time::-webkit-slider-runnable-track{background:linear-gradient(90deg,#0f1830 0 20%,#e98a4a 27%,#8fc0e6 38% 62%,#f0934c 74%,#2a2550 81%,#0f1830)}
+.acts{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:4px}.acts button{height:46px;border-radius:6px;background:rgba(251,247,236,.14);font:600 18px/1 "Barlow Condensed",sans-serif}.acts #back{grid-column:1/-1;position:sticky;bottom:0;z-index:1;box-shadow:0 0 0 8px rgba(24,33,29,.93);background:var(--go);font-size:21px;height:52px}
+.klist{display:grid;grid-template-columns:1fr 1fr;gap:7px 12px;margin:18px 0 0;font-size:15px}.touch .klist{display:none}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}.hint{display:none}}
+</style>
+</head>
+<body>
+<canvas id="c" tabindex="0" aria-label="Motorcycle game view"></canvas>
+<section class="title">
+  <h1>Far Road</h1>
+  <p>A classic scrambler and a world with no end. No missions and no finish line. Ride where you like.</p>
+  <div class="row"><button type="button" id="go" disabled>Ride</button><div id="paints" role="group" aria-label="Tank colour"></div></div>
+  <div id="load" role="status" aria-label="Loading the world"><div id="bar"></div></div>
+</section>
+<div class="hud">
+  <button type="button" id="map" aria-label="Map, press to enlarge"><canvas id="mapc" width="260" height="260"></canvas></button>
+  <div class="top"><button type="button" class="btn" id="bCruise" aria-pressed="false">Cruise</button><button type="button" class="btn" id="bCam">View</button><button type="button" class="btn" id="bMenu">Menu</button></div>
+  <div id="place"><div id="plN" class="cond"></div><div id="plK"></div></div>
+  <div id="dash"><span class="big" id="spd">0</span> <small>km/h</small><span class="g" id="gear">N</span><div id="rv"><div id="rev"></div></div></div>
+  <div id="keys"><span><b>W A S D</b>ride</span><span><b>Space</b>rear brake</span><span><b>Shift</b>wheelie</span><span><b>C</b>view</span><span><b>F</b>cruise</span><span><b>J</b>go to a ramp</span><span><b>Mouse drag</b>look around</span><span><b>Esc</b>menu</span></div>
+  <div class="pads"><div class="hint">Slide your left thumb here to steer</div><button type="button" class="pad" id="gas">Gas</button><button type="button" class="pad" id="brk">Brake</button><button type="button" class="pad" id="bWh">Wheelie</button><button type="button" class="pad" id="bWave">Wave</button><div id="steer"><div id="knob"></div></div></div>
+</div>
+<div id="toast" role="status"></div>
+<aside id="panel" hidden aria-label="Settings">
+  <h2>Settings</h2>
+  <div class="f"><label class="lb" for="time"><span>Time of day</span><span id="timeV">07:20</span></label><input type="range" id="time" min="0" max="23.95" step="0.05"></div>
+  <div class="f"><div class="lb">Clock</div><div class="seg" id="flow"><button type="button" value="1">Passes slowly</button><button type="button" value="0">Stands still</button></div></div>
+  <div class="f"><div class="lb">Weather</div><div class="seg" id="wx"><button type="button" value="clear">Clear</button><button type="button" value="clouds">Cloudy</button><button type="button" value="mist">Mist</button><button type="button" value="rain">Rain</button></div></div>
+  <div class="f"><div class="lb">Traffic</div><div class="seg" id="traf"><button type="button" value="0">None</button><button type="button" value="0.5">Quiet</button><button type="button" value="1">Normal</button><button type="button" value="1.6">Busy</button></div></div>
+  <div class="f"><div class="lb">Steering help on bends</div><div class="seg" id="asst"><button type="button" value="0">Off</button><button type="button" value="0.75">On</button></div></div>
+  <div class="f"><label class="lb" for="vol"><span>Sound</span></label><input type="range" id="vol" min="0" max="1" step="0.05"></div>
+  <div class="f"><div class="lb"><span>Graphics</span><span id="fps"></span></div><div class="seg" id="ql"><button type="button" value="low">Low</button><button type="button" value="medium">Medium</button><button type="button" value="high">High</button><button type="button" value="ultra">Ultra</button></div></div>
+  <div class="acts"><button type="button" id="back">Back to the road</button><button type="button" id="home">Put me on a road</button><button type="button" id="jump">Take me to a ramp</button><button type="button" id="world">New world</button><button type="button" id="hide">Hide display</button><button type="button" id="full">Full screen</button></div>
+  <div class="klist"><span><b>W S</b>gas, brake</span><span><b>A D</b>steer</span><span><b>Space</b>rear brake</span><span><b>Shift</b>wheelie</span><span><b>X</b>lean forward</span><span><b>J</b>go to a ramp</span><span><b>E</b>wave</span><span><b>H</b>horn</span><span><b>C</b>view</span><span><b>F</b>cruise</span><span><b>R</b>back to road</span><span><b>M</b>map</span><span><b>T</b>later in the day</span><span><b>P</b>hide display</span><span><b>N</b>sound</span></div>
+</aside>
